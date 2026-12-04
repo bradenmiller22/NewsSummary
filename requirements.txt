@@ -1,5 +1,7 @@
 # Web
 fastapi>=0.115
+# opentelemetry-api 1.46 breaks FastAPI request telemetry (TypeError in get_logger); pin until fixed
+opentelemetry-api>=1.44,<1.46
 uvicorn[standard]>=0.30
 jinja2>=3.1
 python-multipart>=0.0.9
@@ -22,6 +24,9 @@ apscheduler>=3.10
 # Testing
 pytest>=8.0
 
-# Embeddings (uncomment when ranking/clustering starts; large download)
+# Clustering + ranking (TF-IDF)
+scikit-learn>=1.4
+
+# Optional: neural embeddings (large download)
 # sentence-transformers>=3.0
-# numpy>=1.26
+# numpy>=1.26  (installed with scikit-learn)

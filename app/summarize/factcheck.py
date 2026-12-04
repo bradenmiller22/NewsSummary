@@ -19,11 +19,14 @@ def check(summary_text: str, sources_text: str) -> FactCheckResult:
         prompts.FACTCHECK_USER.format(sources=sources_text, summary=summary_text),
         model=config.FACTCHECK_MODEL,
         system=prompts.FACTCHECK_SYSTEM,
+        json_mode=True,
     )
     try:
-        data = json.loads(raw.strip().removeprefix("```json").removesuffix("```"))
-        return FactCheckResult(**data)
-    except (json.JSONDecodeError, TypeError, ValueError):
+        data = json.loads(llm.strip_json(raw))
+        claims = [str(c) for c in data.get("unsupported_claims", []) if str(c).strip()]
+        # Any listed claim means a fail, even if the model said passed=true.
+        return FactCheckResult(passed=bool(data.get("passed")) and not claims, unsupported_claims=claims)
+    except (json.JSONDecodeError, TypeError, ValueError, AttributeError):
         # Unparseable output is treated as a failure so a human looks at it.
         return FactCheckResult(passed=False, unsupported_claims=[f"Checker output unparseable: {raw[:200]}"])
 

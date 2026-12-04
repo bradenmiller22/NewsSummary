@@ -29,11 +29,21 @@ def claude(prompt: str, model: str, system: str = "", max_tokens: int = 1024) ->
     return "".join(b.text for b in resp.content if b.type == "text")
 
 
-def openai_chat(prompt: str, model: str, system: str = "") -> str:
-    """Single-turn OpenAI call, returns text."""
+def openai_chat(prompt: str, model: str, system: str = "", json_mode: bool = False) -> str:
+    """Single-turn OpenAI call, returns text. json_mode forces a JSON object reply."""
     messages = []
     if system:
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
-    resp = openai_client().chat.completions.create(model=model, messages=messages)
+    extra = {"response_format": {"type": "json_object"}} if json_mode else {}
+    resp = openai_client().chat.completions.create(model=model, messages=messages, **extra)
     return resp.choices[0].message.content or ""
+
+
+def strip_json(raw: str) -> str:
+    """Remove ```json fences a model may wrap around JSON."""
+    raw = raw.strip()
+    if raw.startswith("```"):
+        raw = raw.split("\n", 1)[1] if "\n" in raw else ""
+        raw = raw.rsplit("```", 1)[0]
+    return raw.strip()
