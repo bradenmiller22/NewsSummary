@@ -96,6 +96,18 @@ def reading_minutes(digest: Digest) -> int:
 templates.env.filters["cite_links"] = cite_links
 templates.env.filters["why"] = why_label
 templates.env.globals["pending_reviews"] = pending_reviews
+
+
+def asset_version(name: str) -> int:
+    """Changes whenever a static file changes, so browsers never keep a stale copy."""
+    try:
+        return int((HERE / "static" / name).stat().st_mtime)
+    except OSError:
+        return 0
+
+
+templates.env.globals["asset_version"] = asset_version
+admin.templates.env.globals["asset_version"] = asset_version
 admin.templates.env.globals["pending_reviews"] = pending_reviews  # admin pages share base.html
 
 
