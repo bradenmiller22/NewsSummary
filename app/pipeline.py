@@ -25,28 +25,43 @@ def collect(profiles=()) -> list[Article]:
     return store.save_articles(articles)
 
 
-def build_digest(profile: UserProfile, stories, articles_by_id, games) -> Digest:
+def summarize_and_check(story, sources, profile):
+    """Summarize + fact-check one story, store it, and queue it for review if flagged."""
+    summary = summarizer.summarize(story, sources, profile)
+    result = factcheck.check_summary(summary, sources)
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO summaries (story_id, depth, text, citations_json, status) VALUES (?, ?, ?, ?, ?)",
+            (story.id, summary.depth.value, summary.text,
+             json.dumps([c.model_dump() for c in summary.citations]),
+             "published" if result.passed else "review"),
+        )
+        summary_id = cur.lastrowid
+    if not result.passed:
+        factcheck.send_to_review(summary_id, result)
+    return summary, result
+
+
+def build_digest(profile: UserProfile, stories, articles_by_id, games, cache=None) -> Digest:
     digest = Digest(user_id=profile.user_id)
+    # Users who share a story at the same depth share one summary + fact-check (saves API calls).
+    cache = {} if cache is None else cache
 
     for ranked in rank.rank(stories, profile):
         story = ranked.story
         sources = [articles_by_id[i] for i in story.article_ids if i in articles_by_id]
-        summary = summarizer.summarize(story, sources, profile)
-        result = factcheck.check_summary(summary, sources)
-
-        with connect() as conn:
-            cur = conn.execute(
-                "INSERT INTO summaries (story_id, depth, text, citations_json, status) VALUES (?, ?, ?, ?, ?)",
-                (story.id, summary.depth.value, summary.text,
-                 json.dumps([c.model_dump() for c in summary.citations]),
-                 "published" if result.passed else "review"),
-            )
-            summary_id = cur.lastrowid
+        if not sources:
+            continue
+        key = (story.id, profile.depth)
+        if key not in cache:
+            cache[key] = summarize_and_check(story, sources, profile)
+        summary, result = cache[key]
         if not result.passed:
-            factcheck.send_to_review(summary_id, result)
             continue  # flagged summaries are held back from the digest
 
         digest.items.append(DigestItem(story_id=story.id or 0, headline=story.headline,
+                                       region=story.region, tags=story.tags,
+                                       source_count=len(sources),
                                        summary=summary, factcheck=result))
 
     for game in recaps.relevant_games(games, profile):
@@ -80,10 +95,10 @@ def run_daily() -> list[Digest]:
                if league in followed or any(p.teams for p in profiles)]
     games = [game for league in leagues for game in espn.fetch_scores(league)]
 
-    digests = []
+    digests, cache = [], {}
     for profile in profiles:
         uid = profile.user_id
-        digest = build_digest(profile, stories, articles_by_id, games)
+        digest = build_digest(profile, stories, articles_by_id, games, cache)
         with connect() as conn:
             conn.execute("INSERT INTO digests (user_id, digest_json) VALUES (?, ?)",
                          (uid, digest.model_dump_json()))

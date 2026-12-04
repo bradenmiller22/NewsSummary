@@ -61,6 +61,7 @@ class RankedStory(BaseModel):
 
 
 class Citation(BaseModel):
+    n: int = 0                         # the [n] number the summary uses for this source
     article_id: int
     url: str
     title: str
@@ -87,6 +88,9 @@ class Highlight(BaseModel):
 class DigestItem(BaseModel):
     story_id: int
     headline: str
+    region: str = ""
+    tags: list[str] = []
+    source_count: int = 0
     summary: Summary
     factcheck: FactCheckResult
 

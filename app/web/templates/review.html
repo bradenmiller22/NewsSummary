@@ -1,19 +1,52 @@
 {% extends "base.html" %}
+{% block title %}Review – Daily Brief{% endblock %}
 {% block content %}
-<h1>Review queue</h1>
-{% if not items %}
-  <p class="muted">Nothing flagged by the fact-checker.</p>
-{% endif %}
+<section class="page-head">
+  <h1>Review</h1>
+  <p class="lede">
+    {% if items %}
+      {% if items|length == 1 %}One summary has claims the fact-checker couldn't find in its sources.
+      {% else %}{{ items|length }} summaries have claims the fact-checker couldn't find in their sources.{% endif %}
+      Publish a summary if the claims are actually supported, or reject it.
+    {% else %}
+      Nothing to review. Every summary in the latest brief matched its sources.
+    {% endif %}
+  </p>
+</section>
+
+<div class="review-list">
 {% for item in items %}
-<article class="story">
-  <p>{{ item.text }}</p>
-  <p><strong>Unsupported claims:</strong></p>
-  <ul>{% for c in item.claims %}<li>{{ c }}</li>{% endfor %}</ul>
-  <form method="post" action="/review/{{ item.id }}">
-    <input name="note" placeholder="Reviewer note (optional)">
-    <button name="action" value="approve">Approve</button>
-    <button name="action" value="reject">Reject</button>
+<article class="review">
+  <h2>{{ item.headline }}</h2>
+  <p class="summary">{{ item.text|cite_links(item.citations) }}</p>
+
+  <div class="flags">
+    <p class="flags-title">Not found in the sources</p>
+    <ul>{% for c in item.claims %}<li>{{ c }}</li>{% endfor %}</ul>
+  </div>
+
+  {% if item.citations %}
+  <details class="sources">
+    <summary>Check the sources</summary>
+    <ol>
+      {% for c in item.citations %}
+      <li value="{{ c.n or loop.index }}"><a href="{{ c.url }}" target="_blank" rel="noopener">{{ c.title }}</a></li>
+      {% endfor %}
+    </ol>
+  </details>
+  {% endif %}
+
+  <form method="post" action="/review/{{ item.id }}" class="review-actions">
+    <label class="field compact">
+      <span class="label">Note (optional)</span>
+      <input name="note" placeholder="Why you published or rejected it">
+    </label>
+    <div class="buttons">
+      <button class="primary" name="action" value="approve">Publish</button>
+      <button class="quiet" name="action" value="reject">Reject</button>
+    </div>
   </form>
 </article>
 {% endfor %}
+</div>
 {% endblock %}
