@@ -94,3 +94,29 @@ def test_factcheck_claims_force_fail_and_bad_json_flags(monkeypatch):
     assert not r.passed and r.unsupported_claims == ["rose by half a point"]
     monkeypatch.setattr(llm, "openai_chat", lambda *a, **k: "not json")
     assert not factcheck.check("summary", "source").passed
+
+
+def test_feedback_one_vote_per_story_and_undo():
+    from fastapi.testclient import TestClient
+    from app.web.main import app
+
+    with TestClient(app) as client:
+        post = lambda v: client.post("/feedback", data={"story_id": 5, "value": v},
+                                     headers={"Accept": "application/json"}).json()
+        assert post(1) == {"story_id": 5, "value": 1}
+        assert post(-1)["value"] == -1
+        with connect() as conn:
+            assert [r[0] for r in conn.execute("SELECT value FROM feedback WHERE story_id = 5")] == [-1]
+        assert post(0)["value"] == 0
+        with connect() as conn:
+            assert conn.execute("SELECT COUNT(*) FROM feedback").fetchone()[0] == 0
+
+
+def test_cite_links_escapes_text_and_links_numbers():
+    from app.models import Citation
+    from app.web.main import cite_links
+
+    html = str(cite_links("<b>x</b> rose [1][2].", [Citation(n=1, article_id=1, url="https://a", title="A"),
+                                                    Citation(n=2, article_id=2, url="https://b", title="B")]))
+    assert "&lt;b&gt;" in html and 'href="https://a"' in html and 'href="https://b"' in html
+    assert "rose<sup" in html

@@ -38,6 +38,6 @@ def summarize(story: Story, articles: list[Article], profile: UserProfile,
 
     # Only list sources the summary actually cites (fall back to all if it cites none).
     cited = {int(n) for n in _CITE.findall(text) if 1 <= int(n) <= len(articles)}
-    citations = [Citation(article_id=a.id or 0, url=a.url, title=a.title)
+    citations = [Citation(n=i, article_id=a.id or 0, url=a.url, title=a.title)
                  for i, a in enumerate(articles, start=1) if not cited or i in cited]
     return Summary(story_id=story.id or 0, depth=depth, text=text, citations=citations)

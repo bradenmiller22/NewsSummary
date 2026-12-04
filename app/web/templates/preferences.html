@@ -1,26 +1,79 @@
 {% extends "base.html" %}
+{% block title %}Preferences – Daily Brief{% endblock %}
 {% block content %}
-<h1>Preferences</h1>
-<form method="post" action="/preferences" class="prefs">
-  <label>Location <input name="location" placeholder="Iowa City, IA" value="{{ profile.location if profile else '' }}"></label>
-  <label>Favorite teams (comma-separated) <input name="teams" placeholder="Iowa Hawkeyes, Chicago Cubs" value="{{ profile.teams|join(', ') if profile else '' }}"></label>
-  <label>Leagues <input name="leagues" placeholder="ncaafb, mlb" value="{{ profile.leagues|join(', ') if profile else '' }}"></label>
-  <label>Topics of interest <input name="topics" placeholder="technology, business, local politics" value="{{ profile.topics|join(', ') if profile else '' }}"></label>
-  <label>Summary length
-    <select name="depth">
-      {% for d in ["brief", "standard", "deep"] %}
-        <option value="{{ d }}" {% if profile and profile.depth.value == d %}selected{% endif %}>{{ d|capitalize }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label>Source leaning
-    <select name="leaning">
-      {% for l in ["balanced", "left", "right"] %}
-        <option value="{{ l }}" {% if profile and profile.leaning == l %}selected{% endif %}>{{ l|capitalize }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <label class="check"><input type="checkbox" name="audio" value="true" {% if profile and profile.audio %}checked{% endif %}> Generate audio version</label>
-  <button>Save</button>
+<section class="page-head">
+  <h1>Your brief</h1>
+  <p class="lede">Tell us what to follow. Your next refresh uses these, and your likes and dislikes keep tuning it.</p>
+</section>
+
+<form method="post" action="/preferences" class="settings">
+  <fieldset>
+    <legend>What you follow</legend>
+
+    <label class="field">
+      <span class="label">Where you live</span>
+      <input name="location" placeholder="Iowa City, IA" autocomplete="address-level2"
+             value="{{ profile.location if profile else '' }}">
+      <span class="hint">A US state, or a city and state, for local and state news.</span>
+    </label>
+
+    <label class="field">
+      <span class="label">Topics</span>
+      <input name="topics" placeholder="technology, business, local politics"
+             value="{{ profile.topics|join(', ') if profile else '' }}">
+      <span class="hint">Separate with commas.</span>
+    </label>
+
+    <label class="field">
+      <span class="label">Teams</span>
+      <input name="teams" placeholder="Iowa Hawkeyes, Chicago Cubs"
+             value="{{ profile.teams|join(', ') if profile else '' }}">
+      <span class="hint">Full team names work best.</span>
+    </label>
+
+    <label class="field">
+      <span class="label">Leagues</span>
+      <input name="leagues" placeholder="NFL, MLB, college football"
+             value="{{ profile.leagues|join(', ') if profile else '' }}">
+      <span class="hint">NFL, NBA, MLB or college football.</span>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>How you read</legend>
+
+    <div class="field">
+      <span class="label" id="depth-label">Summary length</span>
+      <div class="choices" role="radiogroup" aria-labelledby="depth-label">
+        {% set current = profile.depth.value if profile else "standard" %}
+        {% for value, name, desc in [("brief", "Quick", "1–2 sentences"), ("standard", "Standard", "A short paragraph"), ("deep", "In depth", "A few paragraphs")] %}
+        <label class="choice">
+          <input type="radio" name="depth" value="{{ value }}" {% if current == value %}checked{% endif %}>
+          <span class="choice-name">{{ name }}</span>
+          <span class="choice-desc">{{ desc }}</span>
+        </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <label class="field">
+      <span class="label">Source mix</span>
+      <select name="leaning">
+        {% for l, name in [("balanced", "Balanced"), ("left", "Lean left"), ("right", "Lean right")] %}
+          <option value="{{ l }}" {% if profile and profile.leaning == l %}selected{% endif %}>{{ name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+
+    <label class="toggle">
+      <input type="checkbox" name="audio" value="true" {% if profile and profile.audio %}checked{% endif %}>
+      <span class="track" aria-hidden="true"></span>
+      <span>Make an audio version I can listen to</span>
+    </label>
+  </fieldset>
+
+  <div class="actions">
+    <button class="primary" type="submit">Save preferences</button>
+  </div>
 </form>
 {% endblock %}

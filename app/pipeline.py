@@ -60,6 +60,8 @@ def build_digest(profile: UserProfile, stories, articles_by_id, games, cache=Non
             continue  # flagged summaries are held back from the digest
 
         digest.items.append(DigestItem(story_id=story.id or 0, headline=story.headline,
+                                       region=story.region, tags=story.tags,
+                                       source_count=len(sources),
                                        summary=summary, factcheck=result))
 
     for game in recaps.relevant_games(games, profile):
