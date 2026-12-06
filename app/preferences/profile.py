@@ -14,27 +14,17 @@ preferences; do not invent interests. Respond with one JSON object only."""
 
 
 def _profile_fields(values: dict[str, Any]) -> dict[str, Any]:
-    """Keep only fields that belong to a profile; the caller owns user_id."""
     allowed = {"location", "teams", "leagues", "topics", "depth", "leaning", "audio"}
     return {key: value for key, value in values.items() if key in allowed and value is not None}
 
 
 def build_profile(user_id: int, form_answers: dict) -> UserProfile:
-    """Convert form answers to a validated profile.
-
-    Offline mode deliberately avoids model calls and preserves structured form
-    values. In live mode, model output is parsed and validated by Pydantic.
-    The authenticated/application user_id always wins over model output.
-    """
+    """Convert preference answers to a validated profile; the application owns user_id."""
     if config.OFFLINE_MODE:
         data = _profile_fields(form_answers)
     else:
-        raw = llm.claude(
-            json.dumps(_profile_fields(form_answers), ensure_ascii=False),
-            model=config.PROFILE_MODEL,
-            system=SYSTEM,
-            max_tokens=1200,
-        )
+        raw = llm.claude(json.dumps(_profile_fields(form_answers), ensure_ascii=False),
+                        model=config.PROFILE_MODEL, system=SYSTEM, max_tokens=1200)
         data = json.loads(llm.strip_json(raw))
         if not isinstance(data, dict):
             raise ValueError("Preference model must return a JSON object.")
