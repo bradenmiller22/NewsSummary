@@ -41,3 +41,36 @@ def test_profile_storage_roundtrip():
 
 def test_missing_profile_returns_none():
     assert load_profile(404) is None
+
+def test_preferences_web_route_uses_profile_builder(monkeypatch):
+    from app.web import main as web_main
+    from app.models import UserProfile
+
+    captured = {}
+
+    def fake_build_profile(user_id, answers):
+        captured["user_id"] = user_id
+        captured["answers"] = answers
+        return UserProfile(user_id=user_id, **answers)
+
+    def fake_save_profile(profile):
+        captured["profile"] = profile
+
+    monkeypatch.setattr(web_main, "build_profile", fake_build_profile)
+    monkeypatch.setattr(web_main, "save_profile", fake_save_profile)
+
+    response = web_main.preferences_submit(
+        location="Iowa City, IA",
+        teams="Iowa Hawkeyes, Chicago Cubs",
+        leagues="NFL, MLB",
+        topics="technology, business",
+        depth=Depth.deep,
+        leaning="balanced",
+        audio=True,
+    )
+
+    assert response.status_code == 303
+    assert captured["answers"]["teams"] == ["Iowa Hawkeyes", "Chicago Cubs"]
+    assert captured["answers"]["topics"] == ["technology", "business"]
+    assert captured["profile"].user_id == captured["user_id"]
+    assert captured["profile"].audio is True
