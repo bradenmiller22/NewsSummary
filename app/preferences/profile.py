@@ -32,14 +32,24 @@ def build_profile(user_id: int, form_answers: dict) -> UserProfile:
     return UserProfile(user_id=user_id, **data)
 
 
+
 def save_profile(profile: UserProfile, name: str = "") -> int:
-    """Insert or replace a user's serialized profile."""
+    """Insert or update a user's serialized profile."""
+    user_id = profile.user_id or None
+
     with connect() as conn:
         cur = conn.execute(
-            "INSERT OR REPLACE INTO users (id, name, profile_json) VALUES (?, ?, ?)",
-            (profile.user_id or None, name, profile.model_dump_json()),
+            """
+            INSERT INTO users (id, name, profile_json)
+            VALUES (?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                profile_json = excluded.profile_json
+            """,
+            (user_id, name, profile.model_dump_json()),
         )
-        return cur.lastrowid
+        return user_id if user_id is not None else cur.lastrowid
+
 
 
 def load_profile(user_id: int) -> UserProfile | None:
