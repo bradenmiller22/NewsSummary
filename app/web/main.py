@@ -1,4 +1,4 @@
-"""FastAPI app. Run: uvicorn app.web.main:app --reload"""
+﻿"""FastAPI app. Run: uvicorn app.web.main:app --reload"""
 import json
 import re
 from contextlib import asynccontextmanager
@@ -13,7 +13,7 @@ from markupsafe import Markup, escape
 from app import config, pipeline
 from app.db import connect, init_db
 from app.models import Citation, Depth, Digest, DigestItem, UserProfile
-from app.preferences.profile import load_profile, save_profile
+from app.preferences.profile import build_profile, load_profile, save_profile
 from app.web import admin
 from app.web.admin import router as admin_router
 
@@ -149,7 +149,7 @@ def preferences_submit(location: str = Form(""), teams: str = Form(""), leagues:
     split = lambda s: [x.strip() for x in s.split(",") if x.strip()]
     answers = {"location": location, "teams": split(teams), "leagues": split(leagues),
                "topics": split(topics), "depth": depth, "leaning": leaning, "audio": audio}
-    save_profile(UserProfile(user_id=USER_ID, **answers))
+    save_profile(build_profile(USER_ID, answers))
     return RedirectResponse("/", status_code=303)
 
 
